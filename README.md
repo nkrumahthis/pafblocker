@@ -2,6 +2,8 @@
 
 A Chrome extension that blocks websites from a customizable list.
 
+![alt text](image.png)
+
 ## Features
 
 - **Easy Website Management**: Add and remove websites through a simple popup interface
