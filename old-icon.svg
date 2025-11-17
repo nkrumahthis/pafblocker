@@ -1,0 +1,11 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <circle cx="64" cy="64" r="60" fill="#e74c3c" stroke="#c0392b" stroke-width="4"/>
+  
+  <!-- Block symbol (circle with line through it) -->
+  <circle cx="64" cy="64" r="35" fill="none" stroke="white" stroke-width="6"/>
+  <line x1="35" y1="35" x2="93" y2="93" stroke="white" stroke-width="8" stroke-linecap="round"/>
+  
+  <!-- Small shield shape at bottom -->
+  <path d="M64 85 L54 95 L54 105 L64 110 L74 105 L74 95 Z" fill="white"/>
+</svg>

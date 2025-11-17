@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <h1>PAF Blocker</h1>
+    
+    <div class="section">
+      <h3>Add Website to Block</h3>
+      <div class="input-group">
+        <input type="text" id="websiteInput" placeholder="example.com" />
+        <button id="addButton">Add</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Blocked Websites</h3>
+      <div id="blockedList" class="blocked-list">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="stats">
+        <span id="statsText">Loading...</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <button id="clearAllButton" class="danger-button">Clear All</button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
