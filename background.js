@@ -28,39 +28,94 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
 // Function to update the declarative net request rules
 async function updateBlockingRules(blockedSites) {
   try {
-    // Remove existing rules
-    const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
-    const ruleIdsToRemove = existingRules.map(rule => rule.id);
-    
-    if (ruleIdsToRemove.length > 0) {
+    // Get both dynamic and session rules to check for conflicts
+    const [existingDynamicRules, existingSessionRules] = await Promise.all([
+      chrome.declarativeNetRequest.getDynamicRules(),
+      chrome.declarativeNetRequest.getSessionRules().catch(() => [])
+    ]);
+
+    // Remove all existing dynamic rules
+    const dynamicRuleIds = existingDynamicRules.map(rule => rule.id);
+    if (dynamicRuleIds.length > 0) {
       await chrome.declarativeNetRequest.updateDynamicRules({
-        removeRuleIds: ruleIdsToRemove
+        removeRuleIds: dynamicRuleIds
       });
+      console.log(`Removed ${dynamicRuleIds.length} existing dynamic rules`);
     }
 
-    // Create new rules for blocked sites
-    const newRules = blockedSites.map((site, index) => ({
-      id: index + 1,
-      priority: 1,
-      action: { 
-        type: 'block' 
-      },
-      condition: {
-        urlFilter: `*://*.${site}/*`,
-        resourceTypes: ['main_frame']
-      }
-    }));
+    // Wait to ensure rules are cleared
+    await new Promise(resolve => setTimeout(resolve, 200));
 
-    // Add the new rules
+    // Find the highest existing rule ID to avoid conflicts
+    const allExistingRules = [...existingSessionRules];
+    const maxExistingId = allExistingRules.length > 0 
+      ? Math.max(...allExistingRules.map(rule => rule.id))
+      : 0;
+
+    // Create new rules with safe IDs starting after existing ones
+    const newRules = [];
+    blockedSites.forEach((site, index) => {
+      const ruleId = maxExistingId + index + 1000; // Use high IDs to avoid conflicts
+      
+      newRules.push({
+        id: ruleId,
+        priority: 1,
+        action: { 
+          type: 'block' 
+        },
+        condition: {
+          urlFilter: `*://*.${site}/*`,
+          resourceTypes: ['main_frame', 'sub_frame']
+        }
+      });
+    });
+
+    // Add the new rules if any exist
     if (newRules.length > 0) {
       await chrome.declarativeNetRequest.updateDynamicRules({
         addRules: newRules
       });
+      console.log(`Successfully added ${newRules.length} blocking rules for ${blockedSites.length} sites`);
+      console.log('Rule IDs used:', newRules.map(r => r.id));
+    } else {
+      console.log('No sites to block, all rules removed');
     }
 
-    console.log(`Updated blocking rules for ${blockedSites.length} sites`);
   } catch (error) {
     console.error('Error updating blocking rules:', error);
+    
+    // Ultimate fallback: try to clear everything and use a simple approach
+    try {
+      console.log('Attempting fallback approach...');
+      const allDynamicRules = await chrome.declarativeNetRequest.getDynamicRules();
+      
+      if (allDynamicRules.length > 0) {
+        await chrome.declarativeNetRequest.updateDynamicRules({
+          removeRuleIds: allDynamicRules.map(rule => rule.id)
+        });
+      }
+
+      // Use timestamp-based IDs as last resort
+      const timestamp = Date.now();
+      const fallbackRules = blockedSites.map((site, index) => ({
+        id: timestamp + index,
+        priority: 1,
+        action: { type: 'block' },
+        condition: {
+          urlFilter: `*://*.${site}/*`,
+          resourceTypes: ['main_frame']
+        }
+      }));
+
+      if (fallbackRules.length > 0) {
+        await chrome.declarativeNetRequest.updateDynamicRules({
+          addRules: fallbackRules
+        });
+        console.log('Fallback rules added successfully');
+      }
+    } catch (fallbackError) {
+      console.error('Fallback approach failed:', fallbackError);
+    }
   }
 }
 
