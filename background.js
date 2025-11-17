@@ -52,12 +52,11 @@ async function updateBlockingRules(blockedSites) {
     // Step 2: Wait for clearing to complete
     await new Promise(resolve => setTimeout(resolve, 300));
 
-    // Step 3: Generate completely unique rule IDs using timestamp + random
-    const baseId = Date.now() % 1000000; // Use timestamp modulo to keep IDs reasonable
-    const randomOffset = Math.floor(Math.random() * 1000);
+    // Step 3: Generate safe integer IDs starting from a simple base
+    const baseId = Math.floor(Math.random() * 900) + 100; // Random number between 100-999
 
     const newRules = blockedSites.map((site, index) => ({
-      id: baseId + randomOffset + index,
+      id: parseInt(baseId + index), // Ensure it's an integer
       priority: 1,
       action: {
         type: 'block'
@@ -82,14 +81,17 @@ async function updateBlockingRules(blockedSites) {
   } catch (error) {
     console.error('Error updating blocking rules:', error);
     
-    // Ultimate fallback: Force clear and use session rules
+    // Ultimate fallback: Use simple sequential IDs
     try {
-      console.log('Attempting session rules fallback...');
+      console.log('Attempting simple ID fallback...');
       await clearAllDynamicRules();
 
-      // Use session rules as fallback (they're cleared when browser restarts)
-      const sessionRules = blockedSites.map((site, index) => ({
-        id: 10000 + index, // High numbers for session rules
+      // Wait longer before retry
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      // Use simple sequential IDs starting from 1
+      const fallbackRules = blockedSites.map((site, index) => ({
+        id: index + 1,
         priority: 1,
         action: { type: 'block' },
         condition: {
@@ -98,14 +100,36 @@ async function updateBlockingRules(blockedSites) {
         }
       }));
 
-      if (sessionRules.length > 0) {
-        await chrome.declarativeNetRequest.updateSessionRules({
-          addRules: sessionRules
+      if (fallbackRules.length > 0) {
+        await chrome.declarativeNetRequest.updateDynamicRules({
+          addRules: fallbackRules
         });
-        console.log('Session rules added as fallback');
+        console.log('Fallback rules added successfully with IDs:', fallbackRules.map(r => r.id));
       }
-    } catch (sessionError) {
-      console.error('Session rules fallback failed:', sessionError);
+    } catch (fallbackError) {
+      console.error('Fallback approach failed:', fallbackError);
+
+      // Last resort: try session rules with simple IDs
+      try {
+        const sessionRules = blockedSites.map((site, index) => ({
+          id: index + 1,
+          priority: 1,
+          action: { type: 'block' },
+          condition: {
+            urlFilter: `*://*.${site}/*`,
+            resourceTypes: ['main_frame']
+          }
+        }));
+
+        if (sessionRules.length > 0) {
+          await chrome.declarativeNetRequest.updateSessionRules({
+            addRules: sessionRules
+          });
+          console.log('Session rules added as last resort');
+        }
+      } catch (sessionError) {
+        console.error('All approaches failed:', sessionError);
+      }
     }
   }
 }
